@@ -10,6 +10,24 @@
 
 ---
 
+## v2.0.1 (2027-01-01)
+
+#### :bug: Bug Fix
+* `wdio-utils`
+  * [#18](https://github.com/plum117/wdio-release-poc/pull/18) fix(utils): s4 fix ([@plum117](https://github.com/plum117))
+* `wdio-logger`
+  * [#16](https://github.com/plum117/wdio-release-poc/pull/16) fix(logger): s1 fix ([@plum117](https://github.com/plum117))
+
+#### :house: Internal
+* [#15](https://github.com/plum117/wdio-release-poc/pull/15) ci(release): NPM Publish as in expect-webdriverio ([@plum117](https://github.com/plum117))
+* [#14](https://github.com/plum117/wdio-release-poc/pull/14) ci(release): Prepare Release as in expect-webdriverio ([@plum117](https://github.com/plum117))
+* [#13](https://github.com/plum117/wdio-release-poc/pull/13) refactor(release): match the approved design ([@plum117](https://github.com/plum117))
+* [#12](https://github.com/plum117/wdio-release-poc/pull/12) fix(release): notes of a release start from the last release ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v2.0.0-alpha.0 (2027-01-01)
 
 #### :boom: Breaking Change
