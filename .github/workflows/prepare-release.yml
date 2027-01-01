@@ -95,15 +95,16 @@ jobs:
           {
             echo "previous=$previous"
             echo "version=$version"
-            echo "distTag=$(pnpm -s run dist-tag "$version")"
+            echo "distTag=$(node infra/release/src/distTag.cli.mjs "$version")"
           } >> "$GITHUB_OUTPUT"
+      # Scripts run without "pnpm run": pnpm 11 also writes its own lines to stdout.
       - name: Changelog Entry
         env:
           GITHUB_AUTH: ${{ github.token }}
           VERSION: ${{ steps.bump.outputs.version }}
         run: |
-          pnpm -s run changelog
-          pnpm -s run release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          ./node_modules/.bin/tsx infra/release/src/changelog.cli.ts
+          ./node_modules/.bin/tsx infra/release/src/notes.cli.ts "$VERSION" > "$RUNNER_TEMP/notes.md"
       - name: Open Version PR
         env:
           GH_TOKEN: ${{ github.token }}
