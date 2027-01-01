@@ -3,5 +3,5 @@ import assert from 'node:assert/strict'
 import { remote } from '../src/index.js'
 
 test('remote uses the workspace packages', () => {
-    assert.deepEqual(remote(), { log: '[wdio-poc] remote', two: 2 })
+    assert.deepEqual(remote(), { version: 2, log: '[wdio-poc] remote', two: 2 })
 })
