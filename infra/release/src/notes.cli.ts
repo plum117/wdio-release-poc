@@ -1,5 +1,9 @@
+// usage: notes.cli.ts <version> <outFile>; a file, not stdout: pnpm 11 writes its own lines to stdout
 import fs from 'node:fs'
-import { releaseNotes } from './notes.js'
+import { readReleaseNotes } from './notes.js'
 
-const version = process.argv[2] ?? JSON.parse(fs.readFileSync('lerna.json', 'utf8')).version
-console.log(releaseNotes(fs.readFileSync('CHANGELOG.md', 'utf8'), version))
+const [version, outFile] = process.argv.slice(2)
+if (!version || !outFile) {
+    throw new Error('usage: notes.cli.ts <version> <outFile>')
+}
+fs.writeFileSync(outFile, readReleaseNotes(fs.readFileSync('CHANGELOG.md', 'utf8'), version) + '\n')

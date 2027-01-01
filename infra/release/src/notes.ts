@@ -1,7 +1,7 @@
 /**
  * NPM Publish: the GitHub release body is the CHANGELOG.md entry that the version PR showed.
  */
-export function releaseNotes(changelog: string, version: string) {
+export function readReleaseNotes(changelog: string, version: string) {
     const start = changelog.indexOf(`\n## v${version} `)
     if (start === -1) {
         // same body as the old changelog hook for a version with no entry

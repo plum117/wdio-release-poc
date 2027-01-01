@@ -8,8 +8,7 @@
     "setup": "pnpm run build",
     "test": "node --import tsx --test 'packages/*/tests/*.test.js' 'infra/*/tests/*.test.ts'",
     "changelog": "tsx infra/release/src/changelog.cli.ts",
-    "release-notes": "tsx infra/release/src/notes.cli.ts",
-    "dist-tag": "node infra/release/src/distTag.cli.mjs"
+    "release-notes": "tsx infra/release/src/notes.cli.ts"
   },
   "devDependencies": {
     "lerna": "10.1.3",

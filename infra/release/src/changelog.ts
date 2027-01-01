@@ -20,15 +20,6 @@ export function insertChangelog(existing: string, entry: string) {
     return existing.replace('---', '---\n\n' + entry)
 }
 
-/**
- * The newest tag on this branch (main or a maintenance branch). A release such as 2.0.0 starts
- * from the last release, not from its last pre-release, so its notes list every change since 1.x.
- */
-export function previousTagArgs(version: string) {
-    const args = ['describe', '--abbrev=0', '--tags', '--match', 'v*']
-    return version.includes('-') ? args : [...args, '--exclude', 'v*-*']
-}
-
 export interface ChangelogOptions {
     rootDir?: string
     auth?: string
@@ -47,7 +38,7 @@ export async function generateChangelog(options: ChangelogOptions = {}) {
     const config = load({ nextVersionFromMetadata: false })
     config.nextVersion = version
     const changelog = new Changelog(config)
-    const latestRelease = execFileSync('git', previousTagArgs(version), { cwd: rootDir, encoding: 'utf8' }).trim()
+    const latestRelease = execFileSync('git', ['describe', '--abbrev=0', '--tags', '--match', 'v*'], { cwd: rootDir, encoding: 'utf8' }).trim()
     const entry = formatChangelogEntry(await changelog.createMarkdown({ tagFrom: latestRelease }), version)
     if (!entry) {
         console.log(`No changelog entry since ${latestRelease}`)
