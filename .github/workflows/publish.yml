@@ -156,7 +156,7 @@ jobs:
             echo "The $tag release already exists, skipping"
             exit 0
           fi
-          pnpm -s run release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          ./node_modules/.bin/tsx infra/release/src/notes.cli.ts "$VERSION" > "$RUNNER_TEMP/notes.md"
           flags=(--verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md")
           case "$DIST_TAG" in
             latest) flags+=(--latest) ;;
