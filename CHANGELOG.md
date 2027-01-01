@@ -10,6 +10,16 @@
 
 ---
 
+## v1.1.1 (2027-01-01)
+
+#### :bug: Bug Fix
+* `wdio-utils`
+  * [#10](https://github.com/plum117/wdio-release-poc/pull/10) fix(utils): sum accepts strings ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v1.1.0 (2027-01-01)
 
 #### :rocket: New Feature
