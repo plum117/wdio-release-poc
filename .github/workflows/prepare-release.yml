@@ -1,0 +1,148 @@
+name: Prepare Release
+
+# Opens the version PR. Run it on main, or on a maintenance branch (v1, v9): the PR targets that branch.
+on:
+  workflow_dispatch:
+    inputs:
+      releaseType:
+        description: 'patch, minor or major; pre*: the first pre-release of the next patch, minor or major; prerelease: the next pre-release (alpha.0 → alpha.1, or alpha → beta with a new preid)'
+        required: true
+        type: choice
+        default: 'patch'
+        options:
+          - patch
+          - minor
+          - major
+          - prepatch
+          - preminor
+          - premajor
+          - prerelease
+      preid:
+        description: 'Pre-release id (pre* and prerelease only)'
+        required: true
+        type: choice
+        default: 'alpha'
+        options:
+          - alpha
+          - beta
+          - rc
+      forcePublish:
+        description: 'Release every package, not only the changed ones and their dependents'
+        type: boolean
+        default: false
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    if: github.ref_name == 'main' || startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release branch (the base branch requires a PR)
+      pull-requests: write # open the version PR
+      actions: write # start Test: a PR opened with GITHUB_TOKEN starts no workflow
+    env:
+      BASE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # lerna and lerna-changelog read the last v* tag
+          fetch-tags: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          check-latest: true
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Stop if a version PR is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Two open version PRs on one branch would release the same version twice.
+        run: |
+          open=$(gh pr list --state open --base "$BASE" --json number,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("release/")) | "#\(.number)"] | join(" ")')
+          if [ -n "$open" ]; then
+            echo "::error::A version PR is already open on $BASE: $open. Merge or close it first."
+            exit 1
+          fi
+      - name: Bump Versions
+        id: bump
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          PREID: ${{ inputs.preid }}
+          FORCE_PUBLISH: ${{ inputs.forcePublish }}
+        # lerna also runs "pnpm install --lockfile-only"; a lockfile change goes in the PR.
+        run: |
+          previous=$(node -p "require('./lerna.json').version")
+          args=(--exact --no-git-tag-version --no-push --yes)
+          case "$RELEASE_TYPE" in pre*) args+=(--preid "$PREID") ;; esac
+          if [ "$FORCE_PUBLISH" = true ]; then args+=(--force-publish); fi
+          pnpm lerna version "$RELEASE_TYPE" "${args[@]}"
+          version=$(node -p "require('./lerna.json').version")
+          if [ "$version" = "$previous" ]; then
+            echo "::error::No package changed since the last release. Use forcePublish to release anyway."
+            exit 1
+          fi
+          {
+            echo "previous=$previous"
+            echo "version=$version"
+            echo "distTag=$(pnpm -s run dist-tag "$version")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Changelog Entry
+        env:
+          GITHUB_AUTH: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          pnpm -s run changelog
+          pnpm -s run release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - name: Open Version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+          DIST_TAG: ${{ steps.bump.outputs.distTag }}
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          PREID: ${{ inputs.preid }}
+          FORCE_PUBLISH: ${{ inputs.forcePublish }}
+          PUBLISH_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/publish.yml
+        # The commit is under the person who started this run; after the squash merge it stays the author.
+        run: |
+          branch="release/v$VERSION"
+          title="chore: release v$VERSION"
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git switch -c "$branch"
+          git add lerna.json CHANGELOG.md pnpm-lock.yaml packages/*/package.json
+          node -e '
+            const fs = require("node:fs")
+            const { execFileSync } = require("node:child_process")
+            const e = process.env
+            const changed = execFileSync("git", ["diff", "--cached", "--name-only", "--", "packages/*/package.json"], { encoding: "utf8" }).split("\n").filter(Boolean)
+            const rows = changed.map((file) => {
+              const before = JSON.parse(execFileSync("git", ["show", "HEAD:" + file], { encoding: "utf8" }))
+              const after = JSON.parse(fs.readFileSync(file, "utf8"))
+              return "| " + after.name + " | " + before.version + " | " + after.version + " |"
+            })
+            const values = { version: e.VERSION, previous: e.PREVIOUS, distTag: e.DIST_TAG, base: e.BASE, actor: e.ACTOR,
+              releaseType: e.RELEASE_TYPE, preid: e.RELEASE_TYPE.startsWith("pre") ? ", preid: " + e.PREID : "",
+              forcePublish: e.FORCE_PUBLISH === "true" ? ", forcePublish" : "", packages: rows.join("\n"),
+              publishUrl: e.PUBLISH_URL, notes: fs.readFileSync(e.RUNNER_TEMP + "/notes.md", "utf8").trim() }
+            let body = fs.readFileSync(".github/release-pr-body.md", "utf8")
+            for (const [key, value] of Object.entries(values)) body = body.replaceAll("{{" + key + "}}", value)
+            fs.writeFileSync(e.RUNNER_TEMP + "/body.md", body)
+          '
+          git commit -m "$title"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          gh workflow run test.yml --ref "$branch"

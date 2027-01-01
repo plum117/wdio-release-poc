@@ -1,0 +1,19 @@
+{
+  "name": "@wdio-poc/utils",
+  "version": "1.0.1",
+  "type": "module",
+  "main": "./build/index.js",
+  "files": [
+    "build"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build.mjs",
+    "postpublish": "node ../../scripts/fail-publish.mjs"
+  },
+  "dependencies": {
+    "@wdio-poc/logger": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

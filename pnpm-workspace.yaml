@@ -1,0 +1,8 @@
+packages:
+  - 'packages/**'
+  - 'infra/**'
+
+# same as webdriverio: no install script is needed
+allowBuilds:
+  esbuild: false
+  nx: false

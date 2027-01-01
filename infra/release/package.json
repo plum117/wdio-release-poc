@@ -1,0 +1,6 @@
+{
+  "name": "@wdio-poc/release",
+  "private": true,
+  "type": "module",
+  "description": "Changelog entry (Prepare Release) and release notes (NPM Publish)"
+}

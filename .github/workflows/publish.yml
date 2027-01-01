@@ -1,0 +1,222 @@
+name: NPM Publish
+
+# Keep this file name: the npm trusted publisher of every package names publish.yml.
+on:
+  # The merge of a version PR (prepare-release.yml) publishes exactly that commit.
+  push:
+    branches:
+      - main
+      - 'v[0-9]*'
+    paths:
+      - lerna.json
+  # Canary: a snapshot of any branch to the next dist-tag, with no commit and no tag.
+  workflow_dispatch:
+    inputs:
+      releaseType:
+        description: 'The canary is a pre-release of the next patch, minor or major'
+        required: true
+        type: choice
+        default: 'minor'
+        options:
+          - patch
+          - minor
+          - major
+
+# Static group: releases and canaries never run in parallel.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # POC only. webdriverio: registry.npmjs.org, id-token: write and NPM_CONFIG_PROVENANCE: true.
+  REGISTRY: http://localhost:4873/
+
+jobs:
+  select:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.set.outputs.version }}
+      distTag: ${{ steps.set.outputs.distTag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: set
+        # A version with a tag is released; a normal PR that changes lerna.json selects nothing.
+        run: |
+          version=$(node -p "require('./lerna.json').version")
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already tagged, nothing to release"
+            exit 0
+          fi
+          distTag=$(node infra/release/src/distTag.cli.mjs "$version")
+          echo "v$version: releasing to the $distTag dist-tag"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "distTag=$distTag" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: select
+    if: needs.select.outputs.version != ''
+    # Required reviewers (webdriverio: project-publishers, technical-steering-committee); branches main and v*.
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tag, create the GitHub release
+      actions: read # read who approved the release environment
+    env:
+      VERSION: ${{ needs.select.outputs.version }}
+      DIST_TAG: ${{ needs.select.outputs.distTag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          check-latest: true
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run setup
+        env:
+          NODE_ENV: production
+      # POC only: Verdaccio stands in for registry.npmjs.org; the cache keeps what earlier runs published.
+      - name: Start Registry (POC)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/registry/storage
+          key: poc-registry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: poc-registry-
+      - run: |
+          REGISTRY_DIR="$RUNNER_TEMP/registry" ./scripts/poc-registry.sh
+          echo "npm_config_userconfig=$RUNNER_TEMP/registry/npmrc" >> "$GITHUB_ENV"
+      - name: Publish to npm
+        env:
+          POC_FAIL_AFTER: ${{ vars.POC_FAIL_AFTER }}
+        # from-package publishes only the versions that are not on the registry yet: a re-run finishes a partial publish.
+        # POC: lerna without the pnpm wrapper, which reinstalls when npm_config_userconfig is set.
+        run: ./node_modules/.bin/lerna publish from-package --yes --dist-tag "$DIST_TAG" --registry "$REGISTRY"
+      - name: Save Registry (POC)
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/registry/storage
+          key: poc-registry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '| Package | dist-tags |'
+            echo '|---|---|'
+            for dir in packages/*/; do
+              name=$(node -p "require('./${dir}package.json').name")
+              echo "| $name | $(npm view "$name" dist-tags --json --registry "$REGISTRY" 2>/dev/null | tr -d '\n' || echo none) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          tag="v$VERSION"
+          existing=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
+          if [ "$existing" = "$GITHUB_SHA" ]; then
+            echo "$tag already points to this commit, skipping"
+            exit 0
+          elif [ -n "$existing" ]; then
+            echo "::error::$tag already points to $existing, not to $GITHUB_SHA."
+            exit 1
+          fi
+          approvers=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq '[.[].user.login] | unique | map("@" + .) | join(", ")')
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git tag -a "$tag" -m "v$VERSION" -m "Merged by @$ACTOR, approved by ${approvers:-nobody}." "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The body is the CHANGELOG.md entry that the version PR showed.
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "The $tag release already exists, skipping"
+            exit 0
+          fi
+          pnpm -s run release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          flags=(--verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md")
+          case "$DIST_TAG" in
+            latest) flags+=(--latest) ;;
+            next) flags+=(--prerelease --latest=false) ;;
+            *) flags+=(--latest=false) ;;
+          esac
+          gh release create "$tag" "${flags[@]}"
+
+  canary:
+    if: github.event_name == 'workflow_dispatch'
+    # Same reviewers as release, but any branch: the release environment allows only main and v*.
+    environment: canary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # lerna reads the last v* tag
+          fetch-tags: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          check-latest: true
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run setup
+        env:
+          NODE_ENV: production
+      # POC only: Verdaccio stands in for registry.npmjs.org; the cache keeps what earlier runs published.
+      - name: Start Registry (POC)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/registry/storage
+          key: poc-registry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: poc-registry-
+      - run: |
+          REGISTRY_DIR="$RUNNER_TEMP/registry" ./scripts/poc-registry.sh
+          echo "npm_config_userconfig=$RUNNER_TEMP/registry/npmrc" >> "$GITHUB_ENV"
+      - name: Publish Canary
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+        # The version ends with the commit sha (1.1.0-alpha.0.sha-88fb3bf), so two canaries never collide.
+        run: ./node_modules/.bin/lerna publish "$RELEASE_TYPE" --canary --preid alpha --dist-tag next --force-publish --exact --yes --registry "$REGISTRY"
+      - name: Save Registry (POC)
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/registry/storage
+          key: poc-registry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '| Package | dist-tags |'
+            echo '|---|---|'
+            for dir in packages/*/; do
+              name=$(node -p "require('./${dir}package.json').name")
+              echo "| $name | $(npm view "$name" dist-tags --json --registry "$REGISTRY" 2>/dev/null | tr -d '\n' || echo none) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

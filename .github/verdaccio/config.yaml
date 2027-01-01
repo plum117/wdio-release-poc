@@ -1,0 +1,18 @@
+# POC only: stands in for registry.npmjs.org. NPM Publish copies this file next to the storage that
+# the actions cache keeps between runs, so a re-run sees what the last run published.
+storage: ./storage
+auth:
+  htpasswd:
+    # outside the cached storage: each run adds its own user and gets a token
+    file: ./htpasswd
+    max_users: 1
+# no uplinks: this registry holds only the POC packages
+packages:
+  '**':
+    access: $all
+    publish: $authenticated
+    unpublish: $authenticated
+log:
+  type: stdout
+  format: pretty
+  level: warn
