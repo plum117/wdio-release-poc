@@ -10,6 +10,16 @@
 
 ---
 
+## v2.0.0-alpha.0 (2027-01-01)
+
+#### :boom: Breaking Change
+* `webdriverio`
+  * [#6](https://github.com/plum117/wdio-release-poc/pull/6) feat!: remote returns its version ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v1.1.0 (2027-01-01)
 
 #### :rocket: New Feature
