@@ -10,6 +10,15 @@
 
 ---
 
+## v3.0.0 (2027-01-01)
+
+#### :house: Internal
+* [#22](https://github.com/plum117/wdio-release-poc/pull/22) chore: add the lerna.json schema ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v2.1.0 (2027-01-01)
 
 #### :rocket: New Feature
