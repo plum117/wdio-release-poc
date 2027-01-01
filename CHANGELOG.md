@@ -10,6 +10,16 @@
 
 ---
 
+## v2.1.0 (2027-01-01)
+
+#### :rocket: New Feature
+* `wdio-logger`
+  * [#20](https://github.com/plum117/wdio-release-poc/pull/20) feat(logger): s2 feature ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v2.0.1 (2027-01-01)
 
 #### :bug: Bug Fix
