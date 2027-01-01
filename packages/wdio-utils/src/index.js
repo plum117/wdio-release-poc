@@ -9,3 +9,4 @@ export function multiply(a, b) {
     return a * b
 }
 // s4
+// s6
