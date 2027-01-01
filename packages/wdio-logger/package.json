@@ -1,6 +1,6 @@
 {
   "name": "@wdio-poc/logger",
-  "version": "3.0.1",
+  "version": "3.0.0",
   "type": "module",
   "main": "./build/index.js",
   "files": [
