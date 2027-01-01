@@ -10,6 +10,16 @@
 
 ---
 
+## v3.0.1 (2027-01-01)
+
+#### :bug: Bug Fix
+* `wdio-logger`
+  * [#24](https://github.com/plum117/wdio-release-poc/pull/24) fix(logger): s10 fix ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v3.0.0 (2027-01-01)
 
 #### :house: Internal
