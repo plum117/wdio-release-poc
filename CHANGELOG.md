@@ -10,6 +10,22 @@
 
 ---
 
+## v3.0.1 (2027-01-02)
+
+#### :bug: Bug Fix
+* `wdio-logger`
+  * [#24](https://github.com/plum117/wdio-release-poc/pull/24) fix(logger): s10 fix ([@plum117](https://github.com/plum117))
+
+#### :house: Internal
+* Other
+  * [#28](https://github.com/plum117/wdio-release-poc/pull/28) ci: acknowledge feat and fix merges after the version PR in the approval ([@plum117](https://github.com/plum117))
+* `wdio-logger`, `wdio-utils`, `webdriverio`
+  * [#26](https://github.com/plum117/wdio-release-poc/pull/26) Revert "chore: release v3.0.1" ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v3.0.0 (2027-01-01)
 
 #### :house: Internal
