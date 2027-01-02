@@ -10,6 +10,16 @@
 
 ---
 
+## v3.0.2 (2027-01-02)
+
+#### :bug: Bug Fix
+* `wdio-utils`
+  * [#30](https://github.com/plum117/wdio-release-poc/pull/30) fix(utils): s11 base fix ([@plum117](https://github.com/plum117))
+
+#### Committers: 1
+- David Prévost ([@plum117](https://github.com/plum117))
+
+
 ## v3.0.1 (2027-01-02)
 
 #### :bug: Bug Fix
